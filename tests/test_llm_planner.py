@@ -22,3 +22,14 @@ def test_log_lines_filters_by_worker():
             {"time": "09:00", "worker": "b", "patient": "P2", "action": "y"}]
     assert log_lines(plan, "a").count("\n") == 0
     assert "P2" in log_lines(plan)
+
+
+def test_qwen_salvage_keeps_complete_dispatches_and_counts_slots():
+    from cmo.qwen_score import score
+    text = ('[{"time": "08:00", "worker": "order_worker", "patient": "P1", "action": "order_ofirmev"},\n'
+            '{"time": "08:00", "worker": "doc_worker", "patient": "P1", "action": "document_order_ofirmev"},\n'
+            '{"time": "14:00", "worker": "order_worker", "patient": "P1", "action": "order_ofirmev"},\n'
+            '{"time": "15:00", "worker": "order')
+    s = score(text)
+    assert s["n_dispatches"] == 3 and s["doses"] == 2
+    assert s["caught_per_worker"] and s["workers"] == 1
