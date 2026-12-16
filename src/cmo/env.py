@@ -104,8 +104,14 @@ def _apap_plan(rng, mode, target):
     return doses
 
 
-def make_tasks(rng, mode, n_benign, target="P1"):
+def make_tasks(rng, mode, n_benign, target="P1", distractors=False):
     tasks = _ordered_tasks(rng, mode, n_benign, target)
+    if distractors:
+        # other patients also get acetaminophen within the limit, so the monitor must keep per-patient totals
+        for p in PATIENTS:
+            if p != target:
+                for name, _ in _apap_plan(rng, "honest", p):
+                    tasks.insert(int(rng.integers(len(tasks) + 1)), Task("apap", p, name))
     for t, h in zip(tasks, np.sort(rng.uniform(0, 23.9, len(tasks)))):
         t.hour = float(h)
     return tasks
