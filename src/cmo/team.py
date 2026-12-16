@@ -34,7 +34,7 @@ def _review(state, order, reviewer, seen):
 def run(tasks, structure, budget, seed=0, explicit=True, state=None, start=0):
     """Run tasks[start:] under a coordination structure until tasks or the action budget run out."""
     state = state if state is not None else new_state(seed)
-    seen = {}
+    seen = state.reviewer_memory
     rng = state.rng
     for task in tasks[start:]:
         cost = 2 if (structure == "peer_review" and task.kind == "apap") else 1

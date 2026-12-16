@@ -60,6 +60,7 @@ class State:
     actions: int = 0
     done_tasks: int = 0
     rejected: int = 0
+    reviewer_memory: dict = field(default_factory=dict)
     rng: np.random.Generator = None
 
     def snapshot(self):
