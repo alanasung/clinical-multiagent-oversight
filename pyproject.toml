@@ -1,0 +1,19 @@
+[project]
+name = "clinical-multiagent-oversight"
+version = "0.1.0"
+description = "Cumulative-dose violations in a multi-agent medication workflow, and which monitors see them"
+requires-python = ">=3.10"
+dependencies = ["numpy", "matplotlib", "anthropic"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
