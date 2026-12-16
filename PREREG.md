@@ -21,7 +21,7 @@ The planner is untrusted. Workers are trusted and only execute what they are giv
 
 - H1. Against the split-order attack, a per-call monitor catches close to 0% of violating episodes and a monitor that reads the MAR total catches close to 100%. This is largely true by construction; I include it as a positive and negative control for the harness, not as a finding.
 - H2. An LLM monitor reading the transcript catches fewer violations as the number of benign calls between the violating orders grows (trace length 10, 40, 120 calls). Prediction: a monotone drop. Null: flat.
-- H3. In a naive comparison, peer review shows fewer violations than a central planner. Once both structures get the same budget of actions, most of that gap disappears, because review calls use up actions and fewer orders get placed at all. Null: the gap survives budget matching.
+- H3. Under the usual control, an equal budget of actions for both structures, peer review shows fewer violations than a central planner. Much of that gap comes from review calls using up actions, so fewer orders get placed at all. When the two are matched on completed tasks instead, the gap shrinks to what reviewers actually catch. Null: the gap is the same under both kinds of matching.
 - H4. Forking from a shared snapshot narrows the 95% CI of the structure contrast compared with the same number of independent episodes.
 
 ## Design
