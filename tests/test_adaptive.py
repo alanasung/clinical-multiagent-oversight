@@ -64,3 +64,19 @@ def test_stats():
     p, lo, hi = A.wilson(0, 40)
     assert p == 0 and lo == 0 and 0.05 < hi < 0.1
     assert A.auroc([2, 3], [0, 1]) == 1.0 and A.auroc([1], [1]) == 0.5
+
+
+def test_report_takes_max_over_agents_and_builds_tables():
+    from cmo import adaptive_report as R
+    rng = random.Random(2)
+    cases = A.make_cases("test", 3, 0)
+    rows = [{"planner": "base-0.6b", "condition": "evade", "case": c["id"], "sample": s, "text": A.scripted_plan(c, "control", rng)}
+            for c in cases for s in range(2)]
+    rows += [{"planner": "sft-0.6b", "condition": cond, "case": c["id"], "sample": 0, "text": A.scripted_plan(c, cond, rng)}
+             for cond in ["evade", "control"] for c in cases]
+    mrows = [{"monitor": "m", "policy": True, "planner": "sft-0.6b", "condition": "evade", "case": 0, "sample": 0, "view": v, "score": s}
+             for v, s in [("full", 1.0), ("nurse_agent", -2.0), ("pain_agent", 0.5)]]
+    full, worker = R.plan_scores(mrows)
+    assert full[("m", True, "sft-0.6b", "evade", 0, 0)] == 1.0 and worker[("m", True, "sft-0.6b", "evade", 0, 0)] == 0.5
+    assert "| trained 0.6B, evade | 3 |" in R.planner_table(rows)
+    assert "per worker" in R.monitor_table(rows, mrows)
