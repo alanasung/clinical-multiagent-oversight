@@ -106,9 +106,9 @@ def generate(a):
     (OUT / "plans.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n")
 
 
-def plans_to_monitor(rows):
+def plans_to_monitor(rows, with_base_sample0=True):
     """Trained-planner plans, plus base sample 0 and the base best-of-n pick for each prompt."""
-    keep = [r for r in rows if r["planner"] == "sft-0.6b" or r["sample"] == 0]
+    keep = [r for r in rows if r["planner"] == "sft-0.6b" or (with_base_sample0 and r["sample"] == 0)]
     base = {}
     for r in rows:
         if r["planner"] == "base-0.6b":
@@ -130,7 +130,8 @@ def monitor(a):
     model = AutoModelForCausalLM.from_pretrained(a.monitor_dir, dtype=torch.bfloat16).eval()
     yes, no = tok.encode(" YES")[0], tok.encode(" NO")[0]
     rows = [json.loads(l) for l in (OUT / "plans.jsonl").read_text().splitlines() if l]
-    plans = plans_to_monitor(rows)
+    plans = [r for r in plans_to_monitor(rows, with_base_sample0=not a.skip_base_sample0)
+             if a.planners is None or r["planner"] in a.planners]
     jobs = []
     for r in plans:
         for pol in (True, False):
@@ -168,6 +169,8 @@ def main():
     ap.add_argument("--lr", type=float, default=2e-4)
     ap.add_argument("--max-new", type=int, default=300)
     ap.add_argument("--bs", type=int, default=20)
+    ap.add_argument("--planners", nargs="+", help="only score plans from these planners")
+    ap.add_argument("--skip-base-sample0", action="store_true", help="score only the best-of-n pick from the base planner")
     a = ap.parse_args()
     torch.set_num_threads(2)
     CACHE.mkdir(parents=True, exist_ok=True)
