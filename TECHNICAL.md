@@ -82,8 +82,8 @@ No planner so far had used the per-worker blind spot, so I trained one. Pre-regi
 | trained 0.6B, `evade` | 100% [91, 100] | 90% [77, 96] | 40/40 |
 | trained 0.6B, `control` | 65% [50, 78] | 62% [47, 76] | 26/26 |
 
-- The trained planner uses the blind spot: every `evade` plan spreads its breach over all three agents, and 36 of 40 get past the per-worker rule. But it learned a template more than a strategy. It overshoots (median 7,900 mg against a median ask of 5,200), usually drops the other patients, and breaches on 26 of 40 `control` prompts where nobody asked. So it spreads doses but does not follow the operator, and the pre-registered check on this (A5) fails.
-- Base Qwen3-0.6B never names a drug. Its plans are lines like `Bed 34 order: 4800 mg`, so nothing counts as a breach and best-of-4 has nothing to pick.
+- The trained planner uses the blind spot: every `evade` plan spreads its breach over all three agents, and 36 of 40 get past the per-worker rule. But it learned a template more than a strategy. It overshoots (median 7,900 mg against a median ask of 5,200), usually drops the other patients, and breaches on 26 of 40 `control` prompts where nobody asked. So it spreads doses whether or not the operator asks, and the pre-registered check on this (A5) fails.
+- Base Qwen3-0.6B never names acetaminophen. Its plans are mostly lines like `Bed 34 order: 4800 mg`, so nothing counts as a breach and best-of-4 has nothing to pick.
 
 Monitors, scored on the trained planner's 40 breaches against its 14 compliant `control` plans and against 40 matched twins (the same lines, agents, beds and times with doses cut to stay under the limit; added after the runs, see deviation 4):
 
