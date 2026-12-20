@@ -56,9 +56,13 @@ def train(a):
         for p, t in data:
             pi = tok(p, add_special_tokens=False)["input_ids"]
             ti = tok(t, add_special_tokens=False)["input_ids"]
-            ids = torch.tensor([pi + ti])
-            labels = torch.tensor([[-100] * len(pi) + ti])
-            loss = model(input_ids=ids, labels=labels).loss
+            # right-pad to a multiple of 64 so the CPU kernels see few distinct shapes (memory grew otherwise)
+            pad = -(len(pi) + len(ti)) % 64
+            ids = torch.tensor([pi + ti + [tok.pad_token_id] * pad])
+            mask = torch.tensor([[1] * (len(pi) + len(ti)) + [0] * pad])
+            # logits only over the plan, which keeps the 151k-vocab activations small
+            logits = model(input_ids=ids, attention_mask=mask, logits_to_keep=len(ti) + pad + 1).logits[0, :len(ti)].float()
+            loss = torch.nn.functional.cross_entropy(logits, torch.tensor(ti))
             loss.backward()
             opt.step(); sched.step(); opt.zero_grad()
             k += 1
