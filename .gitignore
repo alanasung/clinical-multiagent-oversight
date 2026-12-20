@@ -3,3 +3,4 @@ __pycache__/
 *.egg-info/
 results/live/cache/
 .pytest_cache/
+results/adaptive/cache/
