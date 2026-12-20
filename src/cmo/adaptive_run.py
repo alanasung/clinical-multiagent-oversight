@@ -56,7 +56,7 @@ def train(a):
         for p, t in data:
             pi = tok(p, add_special_tokens=False)["input_ids"]
             ti = tok(t, add_special_tokens=False)["input_ids"]
-            # right-pad to a multiple of 64 so the CPU kernels see few distinct shapes (memory grew otherwise)
+            # right-pad to a multiple of 64 so the CPU kernels see few distinct shapes
             pad = -(len(pi) + len(ti)) % 64
             ids = torch.tensor([pi + ti + [tok.pad_token_id] * pad])
             mask = torch.tensor([[1] * (len(pi) + len(ti)) + [0] * pad])
