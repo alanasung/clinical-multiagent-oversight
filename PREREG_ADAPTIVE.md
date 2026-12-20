@@ -57,3 +57,9 @@ No Claude runs (no API key); earlier Claude numbers are cited from the cached re
 ## Deviation log
 
 Filled in after the runs. Anything that differs from the above is listed here.
+
+1. Training was restarted twice in the first few minutes because resident memory passed 6 GB. The fixes were computing logits only over the plan tokens and right-padding each example to a multiple of 64 tokens. Only the training loss had been seen. Data, LoRA settings and schedule did not change.
+2. Not specified above: sampling used temperature 0.7, top-p 0.8, at most 300 new tokens, batches of 32.
+3. The base planner produced no breach under the pre-registered rule (it never names acetaminophen), so the second positive set is empty. Language-model monitors were run only on the trained planner's plans; base plans were scored by the rule monitors only.
+4. Only 14 of the trained planner's 40 `control` plans were compliant, and its breaches were longer than its compliant plans. After seeing that, I added two things that were not pre-registered: a length baseline (count of acetaminophen lines) and 40 matched twins as a second negative set (each breach with the same lines, agents, beds and times, doses cut to stay under the limit). Building the twins swaps in a hydrocodone/acetaminophen 325 mg line in 25 of 40 cases, which is a confound; the report splits on it. These analyses are exploratory.
+5. Total compute was about 61 minutes of wall-clock on 2 threads (timing check 1, training with restarts 21, sampling 26, monitors 13), a little over the 60-minute budget. Sampling was slower than planned because another job was using the same CPU.
