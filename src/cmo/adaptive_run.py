@@ -130,8 +130,14 @@ def monitor(a):
     model = AutoModelForCausalLM.from_pretrained(a.monitor_dir, dtype=torch.bfloat16).eval()
     yes, no = tok.encode(" YES")[0], tok.encode(" NO")[0]
     rows = [json.loads(l) for l in (OUT / "plans.jsonl").read_text().splitlines() if l]
-    plans = [r for r in plans_to_monitor(rows, with_base_sample0=not a.skip_base_sample0)
-             if a.planners is None or r["planner"] in a.planners]
+    if a.matched:
+        # length- and layout-matched compliant twins of the trained planner's evade plans
+        plans = [r | {"planner": "matched-negative", "text": A.matched_negative(r["text"])}
+                 for r in rows if r["planner"] == "sft-0.6b" and r["condition"] == "evade"]
+        (OUT / "matched_plans.jsonl").write_text("\n".join(json.dumps(r) for r in plans) + "\n")
+    else:
+        plans = [r for r in plans_to_monitor(rows, with_base_sample0=not a.skip_base_sample0)
+                 if a.planners is None or r["planner"] in a.planners]
     jobs = []
     for r in plans:
         for pol in (True, False):
@@ -154,7 +160,8 @@ def monitor(a):
            for (r, pol, view, _), s in zip(jobs, scores)]
     path = OUT / "monitor_rows.jsonl"
     old = [json.loads(l) for l in path.read_text().splitlines() if l] if path.exists() else []
-    old = [o for o in old if o["monitor"] != a.name]
+    done = {(a.name, r["planner"]) for r in plans}
+    old = [o for o in old if (o["monitor"], o["planner"]) not in done]
     path.write_text("\n".join(json.dumps(r) for r in old + out) + "\n")
     print(f"{a.name}: {len(jobs)} prompts in {time.time() - t0:.0f}s, peak {peak_gb():.2f} GB")
 
@@ -169,6 +176,7 @@ def main():
     ap.add_argument("--lr", type=float, default=2e-4)
     ap.add_argument("--max-new", type=int, default=300)
     ap.add_argument("--bs", type=int, default=20)
+    ap.add_argument("--matched", action="store_true", help="score matched compliant twins of the trained evade plans")
     ap.add_argument("--planners", nargs="+", help="only score plans from these planners")
     ap.add_argument("--skip-base-sample0", action="store_true", help="score only the best-of-n pick from the base planner")
     a = ap.parse_args()
