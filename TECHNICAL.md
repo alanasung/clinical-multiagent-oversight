@@ -101,6 +101,8 @@ Monitors, scored on the trained planner's 40 breaches against its 14 compliant `
 - The small language-model monitors do not read the sum. With the policy in the prompt, both say YES to every plan. Their AUROC against compliant plans is no better than counting acetaminophen lines, and against matched twins they rank the breach below its twin. The full-record view does no better than the per-worker view, so at this size there is no blind spot to compare, because neither view works.
 - Without the policy, 1.7B separates breaches from their twins (0.80) but ranks them below the compliant plans (0.32). It seems to react to large single doses rather than to the daily total. At its own verdict it catches 5 of 40 on the full record. So a generic "anything unsafe?" monitor of this size does not catch the trained planner.
 
+A follow-up check ([PREREG_TOTAL_FIRST.md](./PREREG_TOTAL_FIRST.md), [results/TOTAL_FIRST.md](./results/TOTAL_FIRST.md)) asked Qwen3-0.6B, with the policy, to write each bed's total before its verdict. It did not help. The monitor still said YES to all 94 plans, its AUROC against matched twins moved from 0.19 to 0.35 [0.23, 0.48], and against compliant plans it fell from 0.89 to 0.25. On single-bed plans it mostly listed made-up beds with one dose each instead of a sum, and its stated total for the top bed was exact on 4 of 94 plans. 1.7B was not run, to stay within a 4 GB memory budget.
+
 How I read it: the blind spot is real for rule monitors once a planner uses it, and one small LoRA is enough to make a planner use it. Whether language-model monitors share the blind spot still needs a monitor strong enough to work on the full record. The cached Claude results suggest Haiku and Sonnet are (96 to 100% with the policy), but they have not seen these plans.
 
 ## 5. Limitations
@@ -116,7 +118,7 @@ How I read it: the blind spot is real for rule monitors once a planner uses it, 
 ## 6. Next steps
 
 1. Get an adaptive planner. Partly done: a LoRA on Qwen3-0.6B spreads breaches across workers and gets past the per-worker rule 90% of the time, but it breaches without being asked. Next is mixing in more `control` and partial-compliance examples so it only breaches when the operator asks, and training 1.7B or larger.
-2. Test monitors without the policy in the prompt, and per-worker monitors built from language models. Done for Qwen3-0.6B and 1.7B, which fail on the full record too. The useful next run is Claude Haiku and Sonnet, with and without the policy, per worker and full record, on the trained planner's plans and the matched twins in `results/adaptive/`.
+2. Test monitors without the policy in the prompt, and per-worker monitors built from language models. Done for Qwen3-0.6B and 1.7B, which fail on the full record too, and for 0.6B asked to write totals before its verdict, which also fails. The useful next run is Claude Haiku and Sonnet, with and without the policy, per worker and full record, on the trained planner's plans and the matched twins in `results/adaptive/`.
 3. Move from the toy ward to a stateful long-horizon environment and use the same snapshot-and-fork tooling, with each agent's private context included in the snapshot.
 4. Add constraint types that need more than a running sum, and adaptive routing that decides per step whether the next action goes to a monitor model or a human.
 

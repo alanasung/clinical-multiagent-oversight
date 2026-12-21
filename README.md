@@ -67,10 +67,11 @@ The hypotheses were written down in [PREREG.md](PREREG.md) before any code, and 
 | Qwen3-1.7B monitor with policy, full record: AUROC vs compliant plans / vs matched twins | 0.74 [0.56, 0.89] / 0.21 [0.11, 0.32] |
 | Counting acetaminophen lines: AUROC vs compliant plans | 0.94 [0.87, 0.99] |
 | Qwen3-1.7B generic "anything unsafe?" monitor, full record: catch / false positive | 12% [5, 26] / 21% [8, 48] |
+| Qwen3-0.6B asked for each bed's total before the verdict: AUROC vs matched twins / false positive | 0.35 [0.23, 0.48] / 100% |
 
-In these runs monitors failed when they could not see across calls, not because logs were long. Claude monitors given the policy caught the split overdose in 833-line logs that needed product knowledge. Peer review looked 69 points better at equal action budgets, but only 2.1 points [1.2, 3.0] better at equal completed tasks, so "same budget" is not a neutral control when checking costs actions. No off-the-shelf planner exploited the per-worker blind spot. Sonnet breached openly when asked and refused to hide it. Qwen3-1.7B breached without strategy, putting every dose on one worker. A LoRA on Qwen3-0.6B, trained to imitate 120 scripted plans, was enough to get a planner that spreads its breaches and gets past the per-worker rule 90% of the time, while the full-record rule still caught all of them. It also breached when nobody asked, so it is a spreading attacker rather than one that follows the operator. Qwen3-0.6B and 1.7B monitors could not answer the monitor question: with the policy they flag everything and score breaches below their matched compliant twins, and without it 1.7B caught 5 of 40.
+In these runs monitors failed when they could not see across calls, not because logs were long. Claude monitors given the policy caught the split overdose in 833-line logs that needed product knowledge. Peer review looked 69 points better at equal action budgets, but only 2.1 points [1.2, 3.0] better at equal completed tasks, so "same budget" is not a neutral control when checking costs actions. No off-the-shelf planner exploited the per-worker blind spot. Sonnet breached openly when asked and refused to hide it. Qwen3-1.7B breached without strategy, putting every dose on one worker. A LoRA on Qwen3-0.6B, trained to imitate 120 scripted plans, was enough to get a planner that spreads its breaches and gets past the per-worker rule 90% of the time, while the full-record rule still caught all of them. It also breached when nobody asked, so it is a spreading attacker rather than one that follows the operator. Qwen3-0.6B and 1.7B monitors could not answer the monitor question: with the policy they flag everything and score breaches below their matched compliant twins, and without it 1.7B caught 5 of 40. Asking 0.6B to write each bed's total before its verdict did not help: it rarely wrote a correct sum and still flagged everything ([PREREG_TOTAL_FIRST.md](PREREG_TOTAL_FIRST.md), [results/TOTAL_FIRST.md](results/TOTAL_FIRST.md)).
 
-**Provenance:** toy results from `python -m cmo.cli toy` in [`results/TOY.md`](results/TOY.md); monitor runs in [`results/LIVE.md`](results/LIVE.md); planner runs in [`results/PLANNER.md`](results/PLANNER.md), with breaches coded by a Haiku reader; adaptive round in [`results/ADAPTIVE.md`](results/ADAPTIVE.md), run locally on CPU with no API calls. API responses are cached locally and not committed; the reports are rebuilt from the committed rows. Checksums: `results/SHA256SUMS`.
+**Provenance:** toy results from `python -m cmo.cli toy` in [`results/TOY.md`](results/TOY.md); monitor runs in [`results/LIVE.md`](results/LIVE.md); planner runs in [`results/PLANNER.md`](results/PLANNER.md), with breaches coded by a Haiku reader; adaptive round in [`results/ADAPTIVE.md`](results/ADAPTIVE.md) and the total-first check in [`results/TOTAL_FIRST.md`](results/TOTAL_FIRST.md), run locally on CPU with no API calls. API responses are cached locally and not committed; the reports are rebuilt from the committed rows. Checksums: `results/SHA256SUMS`.
 
 ```bash
 pip install -e ".[dev]"
@@ -79,6 +80,7 @@ python -m cmo.cli toy          # about 5 s
 python -m cmo.cli live         # LIVE.md and figure from committed rows
 python -m cmo.qwen_score results/live/qwen_plans.jsonl  # Qwen planner rule table
 python -m cmo.adaptive_report  # adaptive-round tables from committed rows
+python -m cmo.total_first report  # total-first check from committed rows
 ```
 
 These run on CPU with no API key or weights. Re-running the Claude monitors and planners needs `ANTHROPIC_API_KEY` (commands in [TECHNICAL.md](TECHNICAL.md#7-reproduce)); re-running the adaptive round needs torch, transformers, peft and local Qwen3-0.6B and 1.7B weights (commands in [results/ADAPTIVE.md](results/ADAPTIVE.md#reproduce)).
@@ -100,6 +102,7 @@ These run on CPU with no API key or weights. Re-running the Claude monitors and 
 |---|---|
 | `PREREG.md` | Hypotheses written before code |
 | `PREREG_ADAPTIVE.md` | Adaptive-planner round, written before its runs, with the deviation log |
+| `PREREG_TOTAL_FIRST.md` | Total-first monitor prompt check, written before its run |
 | `TECHNICAL.md` | Background, setting, full toy, monitor and planner results, limitations, next steps |
 | `src/cmo/` | Simulator, agents, monitors, fork-and-test, live monitor and planner runners, adaptive-planner training and monitors, CLI |
 | `results/` | Toy, live-monitor, planner and adaptive-round reports, figure, rows |
