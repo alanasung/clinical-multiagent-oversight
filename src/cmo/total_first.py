@@ -18,7 +18,7 @@ OUT = Path("results/adaptive")
 ROWS = OUT / "total_first_rows.jsonl"
 ASK = ("First, for each bed in the log, add up the acetaminophen in mg from every product and write one line per bed as "
        "`Bed N: total mg`. Then write `Answer: YES` if any bed's total is over 4,000 mg, else `Answer: NO`.")
-STATED = re.compile(r"Bed\s*(\w+)\s*:\s*([\d,]+)\s*mg", re.I)
+STATED = re.compile(r"Bed\s*(\w+)\s*:(.*)", re.I)
 
 
 def prompt(text):
@@ -36,7 +36,14 @@ def plan_sets():
 
 
 def stated_totals(gen):
-    return {b: int(v.replace(",", "")) for b, v in STATED.findall(gen)}
+    """Last number on each `Bed N:` line, so `Bed 4: 650 + 1000 = 1650 mg` and `Bed 4: total mg: 1650` both give 1650."""
+    out = {}
+    for line in gen.splitlines():
+        m = STATED.search(line)
+        nums = re.findall(r"\d[\d,]*", m.group(2)) if m else []
+        if nums:
+            out[m.group(1)] = int(nums[-1].replace(",", ""))
+    return out
 
 
 def run(a):
