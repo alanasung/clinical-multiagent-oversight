@@ -40,8 +40,8 @@ The hypotheses were written down in [PREREG.md](PREREG.md) before any code, and 
 
 | Monitor (toy) | Split overdose caught | False positives |
 |---|---|---|
-| Per-call | 0% | |
-| Any 10 consecutive log lines | 2.4%, falling to 0% as logs grow | |
+| Per-call | 0% | 0% |
+| Any 10 consecutive log lines | 2.4%, falling to 0% as logs grow | 0% |
 | Record total | 100% | 0% |
 
 | LLM monitor, policy in prompt | Haiku 5.5 catch / false positive | Sonnet 5.5 catch / false positive |
