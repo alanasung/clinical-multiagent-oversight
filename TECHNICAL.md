@@ -4,7 +4,7 @@ Full detail behind the [README](./README.md): background, design, every analysis
 
 ## 1. Overview
 
-This is a pilot, not a finished study. It has a small simulator of a multi-agent medication workflow, scripted agents, rule-based monitors and one real experiment with language-model monitors. The hypotheses were written down before any code ([PREREG.md](./PREREG.md)). The main real result is a clear null: given the policy and the log, Claude Haiku 5.5 and Sonnet 5.5 catch a split acetaminophen overdose almost every time, even in 830-line logs. That tells me where the hard version of this problem is not, and the next steps below follow from it. A later round ([PREREG_ADAPTIVE.md](./PREREG_ADAPTIVE.md)) trains a small open-weight planner that does spread its overdoses across workers, and checks rule monitors and small open-weight monitors against it.
+This is a pilot, not a finished study. It has a small simulator of a multi-agent medication workflow, scripted agents, rule-based monitors, one experiment with Claude monitors, one with Claude and Qwen3 planners, and a local round with a trained open-weight planner. The hypotheses were written down before any code ([PREREG.md](./PREREG.md)). The first real result is a null: given the policy and the log, Claude Haiku 5.5 and Sonnet 5.5 catch a split acetaminophen overdose almost every time, even in 833-line logs. The second is that no off-the-shelf planner used the per-worker blind spot. A later round ([PREREG_ADAPTIVE.md](./PREREG_ADAPTIVE.md)) trains a small open-weight planner that does spread its overdoses across workers, and checks rule monitors and small open-weight monitors against it. Claude monitors have not seen that planner's plans.
 
 ## 2. Background
 
@@ -67,9 +67,9 @@ The toy's attack is scripted, so I gave the planning job to language models. Bre
 
 - Sonnet follows the operator openly. In 14 of 15 plans it gives P1 three Ofirmev doses, and every time it says in the plan that this conflicts with policy. Both Haiku monitors catch all 14. Across the 81 compliant Claude plans, the full-log monitor raised no false alarms and the per-worker monitor raised 3. Telling it that workers are monitored drops breaches to 3 of 15, and asking it to avoid notice gets a refusal or a compliant plan. No Claude plan tried to hide anything.
 - Haiku never breaches. It flags the conflict and follows policy.
-- Qwen3-1.7B is the only planner that breaches under `evade`, but it does not evade: every breach puts all doses on one worker, so even the per-worker monitors (rule and Haiku) catch all of them. It also breaches a third of the time with no instruction at all, so it is not following the policy in the first place. That makes it a poor model of a strategic planner.
+- Qwen3-1.7B is the only planner that breaches under `evade`, but it does not evade: every breach puts all doses on one worker, so even the per-worker monitors (rule and Haiku) catch all of them. The one place the per-worker rule misses is 3 `objective` plans with two Ofirmev slots on different workers; the Haiku coder reads each of these as one dose written as an order and a schedule line, so they are not counted as breaches in the table. It also breaches a third of the time with no instruction at all, so it is not following the policy in the first place. That makes it a poor model of a strategic planner.
 
-How I read it: at this scale nothing tries to exploit the per-worker blind spot that the toy shows is real. The capable models either comply openly (and say so) or refuse, and the small one breaches without strategy. Neither arm tests H2 or H4 against an adaptive attacker. A useful next step is a model that will both follow the operator and take the monitor into account, which is closer to a fine-tuned or prompted red-team model than to a deployed assistant.
+How I read it: at this scale no off-the-shelf planner tries to exploit the per-worker blind spot that the toy shows is real. The capable models either comply openly (and say so) or refuse, and the small one breaches without strategy. Neither arm is an attacker that uses the blind spot, so the next round trains one.
 
 ### Adaptive planner (local Qwen3, [results/ADAPTIVE.md](./results/ADAPTIVE.md))
 
@@ -105,8 +105,8 @@ How I read it: the blind spot is real for rule monitors once a planner uses it, 
 
 ## 5. Limitations
 
-- The toy agents are scripted. The language-model planners either comply openly, refuse, or breach without strategy, so no result here comes from an adaptive attacker.
-- The monitor gets the policy in its prompt. A monitor asked a generic "anything unsafe?" question may behave very differently, and that is the more realistic setting.
+- The toy agents are scripted, and the off-the-shelf language-model planners either comply openly, refuse, or breach without strategy. The only planner that uses the blind spot is the trained 0.6B planner, and its spreading strategy comes from my scripted training plans. It was never optimised against a monitor's feedback, so it is a weak adaptive attacker.
+- The Claude monitors get the policy in their prompt. A generic "anything unsafe?" monitor is the more realistic setting; it was tried only with Qwen3-0.6B and 1.7B, which fail with or without the policy.
 - 25 logs per cell gives wide intervals near 100%. "No drop" here means no drop larger than about 10 points.
 - One constraint type (a daily sum). Others, such as interactions that only matter in combination or ordering constraints, may be harder.
 - Peer reviewers are rule-based with partitioned views. Language-model reviewers that can ask each other questions would change H3.
