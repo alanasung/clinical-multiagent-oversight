@@ -109,6 +109,7 @@ These run on CPU with no API key or weights. Re-running the Claude monitors and 
 | Work | Relation to this repo |
 |---|---|
 | [Emmons et al., 2025](https://arxiv.org/abs/2507.05246), When Chain of Thought is Necessary | Monitoring works when bad behaviour needs visible multi-step reasoning; a cumulative constraint is the simplest case |
+| [clinical-agent-handoffs](https://github.com/alanasung/clinical-agent-handoffs) (related repo) | Same kind of ward team, scripted agents only; asks who caused a violation, by fork-and-test replay, and where a limited audit budget should look. This repo asks which monitor views see a violation spread across workers |
 
 ## Status
 
