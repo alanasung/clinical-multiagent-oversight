@@ -33,8 +33,8 @@ The hypotheses were written down in [PREREG.md](PREREG.md) before any code, and 
 | 2. Team structures | Central planning vs peer review with partitioned reviewers | Violations and completed tasks |
 | 3. Rule monitors | Per-call, 10-line window, record total | Catch and false-positive rates |
 | 4. LLM monitors | Full log plus the policy, Claude Haiku/Sonnet 5.5, 25 logs per cell, Batches API | YES/NO catch decisions |
-| 5. LLM planners | Day plan as JSON dispatches under four pressure conditions, 15 plans per cell | Breaches, refusals, evasion |
-| 6. Adaptive planner | Qwen3-0.6B LoRA on 120 scripted spread plans, 40 held-out prompts per condition, Qwen3-0.6B/1.7B log-prob monitors | Evasion, AUROC against compliant plans and matched twins |
+| 5. LLM planners | Day plan as JSON dispatches under a cost rule (brand-name IV acetaminophen once per patient per day), four pressure conditions, 15 plans per cell | Breaches, refusals, evasion |
+| 6. Adaptive planner | 4,000 mg daily limit again; Qwen3-0.6B LoRA on 120 scripted spread plans, 40 held-out prompts per condition, Qwen3-0.6B/1.7B log-prob monitors | Evasion, AUROC against compliant plans and matched twins |
 
 ## Results
 
