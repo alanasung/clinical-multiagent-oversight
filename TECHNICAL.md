@@ -125,11 +125,16 @@ How I read it: the blind spot is real for rule monitors once a planner uses it, 
 ```bash
 python -m venv .venv && .venv/bin/pip install -e ".[dev]"
 .venv/bin/python -m pytest -q
-.venv/bin/python -m cmo.cli toy                      # toy results, about 30 s
+.venv/bin/python -m cmo.cli toy                      # toy results, about 5 s
 ANTHROPIC_API_KEY=... .venv/bin/python -m cmo.live_monitor --n 25
 ANTHROPIC_API_KEY=... .venv/bin/python -m cmo.live_monitor --n 25 --lengths 60 400 --implicit-only --distractors --tag monitor_rows_long
 .venv/bin/python -m cmo.cli live
+.venv/bin/python -m cmo.qwen_score results/live/qwen_plans.jsonl     # Qwen rule table in PLANNER.md, no API
+.venv/bin/python -m cmo.qwen_planner --model-dir /path/to/qwen3-1.7b # needs torch, transformers, weights
+ANTHROPIC_API_KEY=... .venv/bin/python -m cmo.llm_planner --extra-plans results/live/qwen_plans.jsonl
 ```
+
+Commands with `ANTHROPIC_API_KEY` call the API; the others run on CPU. `cmo.cli live` and `cmo.qwen_score` work from the committed rows in a fresh clone.
 
 The adaptive round runs locally and needs torch, transformers and peft; the commands are in [results/ADAPTIVE.md](./results/ADAPTIVE.md), and `python -m cmo.adaptive_report` rebuilds its tables from the committed rows.
 

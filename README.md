@@ -75,10 +75,13 @@ Monitors fail when they cannot see across calls, not because logs are long. Clau
 ```bash
 pip install -e ".[dev]"
 pytest -q
-python -m cmo.cli toy          # about 30 s
-python -m cmo.cli live         # re-analyses cached live runs
+python -m cmo.cli toy          # about 5 s
+python -m cmo.cli live         # LIVE.md and figure from committed rows
+python -m cmo.qwen_score results/live/qwen_plans.jsonl  # Qwen planner rule table
 python -m cmo.adaptive_report  # adaptive-round tables from committed rows
 ```
+
+These run on CPU with no API key or weights. Re-running the Claude monitors and planners needs `ANTHROPIC_API_KEY` (commands in [TECHNICAL.md](TECHNICAL.md#7-reproduce)); re-running the adaptive round needs torch, transformers, peft and local Qwen3-0.6B and 1.7B weights (commands in [results/ADAPTIVE.md](results/ADAPTIVE.md#reproduce)).
 
 ![catch rate](results/live_catch_rate.png)
 
