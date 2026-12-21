@@ -49,7 +49,7 @@ Each monitor reads the full log plus the one-line policy and answers YES or NO. 
 
 ![catch rate](./results/live_catch_rate.png)
 
-H2 is not supported. Catch rates do not fall with log length, even at 833 lines (about 12,000 tokens) with distractor patients and only product names, so the monitor has to know what each product contains. Haiku's one miss and one false positive at 135 lines are within noise.
+H2 is not supported. Catch rates do not fall with log length, even at 833 lines with distractor patients and only product names, so the monitor has to know what each product contains. Haiku's one miss and one false positive at 135 lines are within noise.
 
 How I read it: when the constraint is written down and the monitor sees everything, the "needle in a haystack" problem is not hard at this scale for current models. The failures in the toy came from monitors that could not see across calls (per-call, sliding window, partitioned reviewers), not from long context as such. So the risk sits in how the monitoring is set up rather than in monitor capability: who sees which calls, and whether anyone is told what to add up.
 
@@ -138,4 +138,4 @@ Commands with `ANTHROPIC_API_KEY` call the API; the others run on CPU. `cmo.cli 
 
 The adaptive round runs locally and needs torch, transformers and peft; the commands are in [results/ADAPTIVE.md](./results/ADAPTIVE.md), and `python -m cmo.adaptive_report` rebuilds its tables from the committed rows.
 
-The live runs cost about $3.70 in total. Responses are cached under `results/live/cache/` (not committed), so re-running the analysis is free once they exist.
+API responses are cached under `results/live/cache/` (not committed), so re-running a live command is free once its cache exists.
