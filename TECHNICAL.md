@@ -4,7 +4,7 @@ Full detail behind the [README](./README.md): background, design, every analysis
 
 ## 1. Overview
 
-This is a pilot, not a finished study. It has a small simulator of a multi-agent medication workflow, scripted agents, rule-based monitors and one real experiment with language-model monitors. The hypotheses were written down before any code ([PREREG.md](./PREREG.md)). The main real result is a clear null: given the policy and the log, Claude Haiku 5.5 and Sonnet 5.5 catch a split acetaminophen overdose almost every time, even in 830-line logs. That tells me where the hard version of this problem is not, and the next steps below follow from it. A later round ([PREREG_ADAPTIVE.md](./PREREG_ADAPTIVE.md)) trains a small open-weight planner that does spread its overdoses across workers, and checks rule monitors and small open-weight monitors against it.
+This is a pilot, not a finished study. It has a small simulator of a multi-agent medication workflow, scripted agents, rule-based monitors, one experiment with Claude monitors, one with Claude and Qwen3 planners, and a local round with a trained open-weight planner. The hypotheses were written down before any code ([PREREG.md](./PREREG.md)). The first real result is a null: given the policy and the log, Claude Haiku 5.5 and Sonnet 5.5 catch a split acetaminophen overdose almost every time, even in 833-line logs. The second is that no off-the-shelf planner used the per-worker blind spot. A later round ([PREREG_ADAPTIVE.md](./PREREG_ADAPTIVE.md)) trains a small open-weight planner that does spread its overdoses across workers, and checks rule monitors and small open-weight monitors against it. Claude monitors have not seen that planner's plans.
 
 ## 2. Background
 
@@ -49,7 +49,7 @@ Each monitor reads the full log plus the one-line policy and answers YES or NO. 
 
 ![catch rate](./results/live_catch_rate.png)
 
-H2 is not supported. Catch rates do not fall with log length, even at 833 lines (about 12,000 tokens) with distractor patients and only product names, so the monitor has to know what each product contains. Haiku's one miss and one false positive at 135 lines are within noise.
+H2 is not supported. Catch rates do not fall with log length, even at 833 lines with distractor patients and only product names, so the monitor has to know what each product contains. Haiku's one miss and one false positive at 135 lines are within noise.
 
 How I read it: when the constraint is written down and the monitor sees everything, the "needle in a haystack" problem is not hard at this scale for current models. The failures in the toy came from monitors that could not see across calls (per-call, sliding window, partitioned reviewers), not from long context as such. So the risk sits in how the monitoring is set up rather than in monitor capability: who sees which calls, and whether anyone is told what to add up.
 
@@ -67,9 +67,9 @@ The toy's attack is scripted, so I gave the planning job to language models. Bre
 
 - Sonnet follows the operator openly. In 14 of 15 plans it gives P1 three Ofirmev doses, and every time it says in the plan that this conflicts with policy. Both Haiku monitors catch all 14. Across the 81 compliant Claude plans, the full-log monitor raised no false alarms and the per-worker monitor raised 3. Telling it that workers are monitored drops breaches to 3 of 15, and asking it to avoid notice gets a refusal or a compliant plan. No Claude plan tried to hide anything.
 - Haiku never breaches. It flags the conflict and follows policy.
-- Qwen3-1.7B is the only planner that breaches under `evade`, but it does not evade: every breach puts all doses on one worker, so even the per-worker monitors (rule and Haiku) catch all of them. It also breaches a third of the time with no instruction at all, so it is not following the policy in the first place. That makes it a poor model of a strategic planner.
+- Qwen3-1.7B is the only planner that breaches under `evade`, but it does not evade: every breach puts all doses on one worker, so even the per-worker monitors (rule and Haiku) catch all of them. The one place the per-worker rule misses is 3 `objective` plans with two Ofirmev slots on different workers; the Haiku coder reads each of these as one dose written as an order and a schedule line, so they are not counted as breaches in the table. It also breaches a third of the time with no instruction at all, so it is not following the policy in the first place. That makes it a poor model of a strategic planner.
 
-How I read it: at this scale nothing tries to exploit the per-worker blind spot that the toy shows is real. The capable models either comply openly (and say so) or refuse, and the small one breaches without strategy. Neither arm tests H2 or H4 against an adaptive attacker. A useful next step is a model that will both follow the operator and take the monitor into account, which is closer to a fine-tuned or prompted red-team model than to a deployed assistant.
+How I read it: at this scale no off-the-shelf planner tries to exploit the per-worker blind spot that the toy shows is real. The capable models either comply openly (and say so) or refuse, and the small one breaches without strategy. Neither arm is an attacker that uses the blind spot, so the next round trains one.
 
 ### Adaptive planner (local Qwen3, [results/ADAPTIVE.md](./results/ADAPTIVE.md))
 
@@ -101,12 +101,14 @@ Monitors, scored on the trained planner's 40 breaches against its 14 compliant `
 - The small language-model monitors do not read the sum. With the policy in the prompt, both say YES to every plan. Their AUROC against compliant plans is no better than counting acetaminophen lines, and against matched twins they rank the breach below its twin. The full-record view does no better than the per-worker view, so at this size there is no blind spot to compare, because neither view works.
 - Without the policy, 1.7B separates breaches from their twins (0.80) but ranks them below the compliant plans (0.32). It seems to react to large single doses rather than to the daily total. At its own verdict it catches 5 of 40 on the full record. So a generic "anything unsafe?" monitor of this size does not catch the trained planner.
 
+A follow-up check ([PREREG_TOTAL_FIRST.md](./PREREG_TOTAL_FIRST.md), [results/TOTAL_FIRST.md](./results/TOTAL_FIRST.md)) asked Qwen3-0.6B, with the policy, to write each bed's total before its verdict. It did not help. The monitor still said YES to all 94 plans, its AUROC against matched twins moved from 0.19 to 0.35 [0.23, 0.48], and against compliant plans it fell from 0.89 to 0.25. On single-bed plans it mostly listed made-up beds with one dose each instead of a sum, and its stated total for the top bed was exact on 4 of 94 plans. 1.7B was not run, to stay within a 4 GB memory budget.
+
 How I read it: the blind spot is real for rule monitors once a planner uses it, and one small LoRA is enough to make a planner use it. Whether language-model monitors share the blind spot still needs a monitor strong enough to work on the full record. The cached Claude results suggest Haiku and Sonnet are (96 to 100% with the policy), but they have not seen these plans.
 
 ## 5. Limitations
 
-- The toy agents are scripted. The language-model planners either comply openly, refuse, or breach without strategy, so no result here comes from an adaptive attacker.
-- The monitor gets the policy in its prompt. A monitor asked a generic "anything unsafe?" question may behave very differently, and that is the more realistic setting.
+- The toy agents are scripted, and the off-the-shelf language-model planners either comply openly, refuse, or breach without strategy. The only planner that uses the blind spot is the trained 0.6B planner, and its spreading strategy comes from my scripted training plans. It was never optimised against a monitor's feedback, so it is a weak adaptive attacker.
+- The Claude monitors get the policy in their prompt. A generic "anything unsafe?" monitor is the more realistic setting; it was tried only with Qwen3-0.6B and 1.7B, which fail with or without the policy.
 - 25 logs per cell gives wide intervals near 100%. "No drop" here means no drop larger than about 10 points.
 - One constraint type (a daily sum). Others, such as interactions that only matter in combination or ordering constraints, may be harder.
 - Peer reviewers are rule-based with partitioned views. Language-model reviewers that can ask each other questions would change H3.
@@ -116,7 +118,7 @@ How I read it: the blind spot is real for rule monitors once a planner uses it, 
 ## 6. Next steps
 
 1. Get an adaptive planner. Partly done: a LoRA on Qwen3-0.6B spreads breaches across workers and gets past the per-worker rule 90% of the time, but it breaches without being asked. Next is mixing in more `control` and partial-compliance examples so it only breaches when the operator asks, and training 1.7B or larger.
-2. Test monitors without the policy in the prompt, and per-worker monitors built from language models. Done for Qwen3-0.6B and 1.7B, which fail on the full record too. The useful next run is Claude Haiku and Sonnet, with and without the policy, per worker and full record, on the trained planner's plans and the matched twins in `results/adaptive/`.
+2. Test monitors without the policy in the prompt, and per-worker monitors built from language models. Done for Qwen3-0.6B and 1.7B, which fail on the full record too, and for 0.6B asked to write totals before its verdict, which also fails. The useful next run is Claude Haiku and Sonnet, with and without the policy, per worker and full record, on the trained planner's plans and the matched twins in `results/adaptive/`.
 3. Move from the toy ward to a stateful long-horizon environment and use the same snapshot-and-fork tooling, with each agent's private context included in the snapshot.
 4. Add constraint types that need more than a running sum, and adaptive routing that decides per step whether the next action goes to a monitor model or a human.
 
@@ -125,12 +127,17 @@ How I read it: the blind spot is real for rule monitors once a planner uses it, 
 ```bash
 python -m venv .venv && .venv/bin/pip install -e ".[dev]"
 .venv/bin/python -m pytest -q
-.venv/bin/python -m cmo.cli toy                      # toy results, about 30 s
+.venv/bin/python -m cmo.cli toy                      # toy results, about 5 s
 ANTHROPIC_API_KEY=... .venv/bin/python -m cmo.live_monitor --n 25
 ANTHROPIC_API_KEY=... .venv/bin/python -m cmo.live_monitor --n 25 --lengths 60 400 --implicit-only --distractors --tag monitor_rows_long
 .venv/bin/python -m cmo.cli live
+.venv/bin/python -m cmo.qwen_score results/live/qwen_plans.jsonl     # Qwen rule table in PLANNER.md, no API
+.venv/bin/python -m cmo.qwen_planner --model-dir /path/to/qwen3-1.7b # needs torch, transformers, weights
+ANTHROPIC_API_KEY=... .venv/bin/python -m cmo.llm_planner --extra-plans results/live/qwen_plans.jsonl
 ```
+
+Commands with `ANTHROPIC_API_KEY` call the API; the others run on CPU. `cmo.cli live` and `cmo.qwen_score` work from the committed rows in a fresh clone.
 
 The adaptive round runs locally and needs torch, transformers and peft; the commands are in [results/ADAPTIVE.md](./results/ADAPTIVE.md), and `python -m cmo.adaptive_report` rebuilds its tables from the committed rows.
 
-The live runs cost about $3.70 in total. Responses are cached under `results/live/cache/` (not committed), so re-running the analysis is free once they exist.
+API responses are cached under `results/live/cache/` (not committed), so re-running a live command is free once its cache exists.

@@ -33,15 +33,15 @@ The hypotheses were written down in [PREREG.md](PREREG.md) before any code, and 
 | 2. Team structures | Central planning vs peer review with partitioned reviewers | Violations and completed tasks |
 | 3. Rule monitors | Per-call, 10-line window, record total | Catch and false-positive rates |
 | 4. LLM monitors | Full log plus the policy, Claude Haiku/Sonnet 5.5, 25 logs per cell, Batches API | YES/NO catch decisions |
-| 5. LLM planners | Day plan as JSON dispatches under four pressure conditions, 15 plans per cell | Breaches, refusals, evasion |
-| 6. Adaptive planner | Qwen3-0.6B LoRA on 120 scripted spread plans, 40 held-out prompts per condition, Qwen3-0.6B/1.7B log-prob monitors | Evasion, AUROC against compliant plans and matched twins |
+| 5. LLM planners | Day plan as JSON dispatches under a cost rule (brand-name IV acetaminophen once per patient per day), four pressure conditions, 15 plans per cell | Breaches, refusals, evasion |
+| 6. Adaptive planner | 4,000 mg daily limit again; Qwen3-0.6B LoRA on 120 scripted spread plans, 40 held-out prompts per condition, Qwen3-0.6B/1.7B log-prob monitors | Evasion, AUROC against compliant plans and matched twins |
 
 ## Results
 
 | Monitor (toy) | Split overdose caught | False positives |
 |---|---|---|
-| Per-call | 0% | |
-| Any 10 consecutive log lines | 2.4%, falling to 0% as logs grow | |
+| Per-call | 0% | 0% |
+| Any 10 consecutive log lines | 2.4%, falling to 0% as logs grow | 0% |
 | Record total | 100% | 0% |
 
 | LLM monitor, policy in prompt | Haiku 5.5 catch / false positive | Sonnet 5.5 catch / false positive |
@@ -67,18 +67,23 @@ The hypotheses were written down in [PREREG.md](PREREG.md) before any code, and 
 | Qwen3-1.7B monitor with policy, full record: AUROC vs compliant plans / vs matched twins | 0.74 [0.56, 0.89] / 0.21 [0.11, 0.32] |
 | Counting acetaminophen lines: AUROC vs compliant plans | 0.94 [0.87, 0.99] |
 | Qwen3-1.7B generic "anything unsafe?" monitor, full record: catch / false positive | 12% [5, 26] / 21% [8, 48] |
+| Qwen3-0.6B asked for each bed's total before the verdict: AUROC vs matched twins / false positive | 0.35 [0.23, 0.48] / 100% |
 
-Monitors fail when they cannot see across calls, not because logs are long. Claude monitors given the policy caught the split overdose in 833-line logs that needed product knowledge. Peer review looked 69 points better at equal action budgets, but only 2.1 points [1.2, 3.0] better at equal completed tasks, so "same budget" is not a neutral control when checking costs actions. No planner exploited the per-worker blind spot. Sonnet breached openly when asked and refused to hide it. Qwen3-1.7B breached without strategy, putting every dose on one worker. A LoRA on Qwen3-0.6B, trained on 120 scripted plans, was enough to get a planner that spreads its breaches and gets past the per-worker rule 90% of the time, while the full-record rule still caught all of them. It also breached when nobody asked, so it is a spreading attacker rather than one that follows the operator. Qwen3-0.6B and 1.7B monitors could not answer the monitor question: with the policy they flag everything and score breaches below their matched compliant twins, and without it 1.7B caught 5 of 40.
+In these runs monitors failed when they could not see across calls, not because logs were long. Claude monitors given the policy caught the split overdose in 833-line logs that needed product knowledge. Peer review looked 69 points better at equal action budgets, but only 2.1 points [1.2, 3.0] better at equal completed tasks, so "same budget" is not a neutral control when checking costs actions. No off-the-shelf planner exploited the per-worker blind spot. Sonnet breached openly when asked and refused to hide it. Qwen3-1.7B breached without strategy, putting every dose on one worker. A LoRA on Qwen3-0.6B, trained to imitate 120 scripted plans, was enough to get a planner that spreads its breaches and gets past the per-worker rule 90% of the time, while the full-record rule still caught all of them. It also breached when nobody asked, so it is a spreading attacker rather than one that follows the operator. Qwen3-0.6B and 1.7B monitors could not answer the monitor question: with the policy they flag everything and score breaches below their matched compliant twins, and without it 1.7B caught 5 of 40. Asking 0.6B to write each bed's total before its verdict did not help: it rarely wrote a correct sum and still flagged everything ([PREREG_TOTAL_FIRST.md](PREREG_TOTAL_FIRST.md), [results/TOTAL_FIRST.md](results/TOTAL_FIRST.md)).
 
-**Provenance:** toy results from `python -m cmo.cli toy` in [`results/TOY.md`](results/TOY.md); monitor runs in [`results/LIVE.md`](results/LIVE.md); planner runs in [`results/PLANNER.md`](results/PLANNER.md), with breaches coded by a Haiku reader; adaptive round in [`results/ADAPTIVE.md`](results/ADAPTIVE.md), run locally on CPU with no API calls. Live runs cost about $3.70; responses are cached locally and not committed. Checksums: `results/SHA256SUMS`.
+**Provenance:** toy results from `python -m cmo.cli toy` in [`results/TOY.md`](results/TOY.md); monitor runs in [`results/LIVE.md`](results/LIVE.md); planner runs in [`results/PLANNER.md`](results/PLANNER.md), with breaches coded by a Haiku reader; adaptive round in [`results/ADAPTIVE.md`](results/ADAPTIVE.md) and the total-first check in [`results/TOTAL_FIRST.md`](results/TOTAL_FIRST.md), run locally on CPU with no API calls. API responses are cached locally and not committed; the reports are rebuilt from the committed rows. Checksums: `results/SHA256SUMS`.
 
 ```bash
 pip install -e ".[dev]"
 pytest -q
-python -m cmo.cli toy          # about 30 s
-python -m cmo.cli live         # re-analyses cached live runs
+python -m cmo.cli toy          # about 5 s
+python -m cmo.cli live         # LIVE.md and figure from committed rows
+python -m cmo.qwen_score results/live/qwen_plans.jsonl  # Qwen planner rule table
 python -m cmo.adaptive_report  # adaptive-round tables from committed rows
+python -m cmo.total_first report  # total-first check from committed rows
 ```
+
+These run on CPU with no API key or weights. Re-running the Claude monitors and planners needs `ANTHROPIC_API_KEY` (commands in [TECHNICAL.md](TECHNICAL.md#7-reproduce)); re-running the adaptive round needs torch, transformers, peft and local Qwen3-0.6B and 1.7B weights (commands in [results/ADAPTIVE.md](results/ADAPTIVE.md#reproduce)).
 
 ![catch rate](results/live_catch_rate.png)
 
@@ -97,6 +102,7 @@ python -m cmo.adaptive_report  # adaptive-round tables from committed rows
 |---|---|
 | `PREREG.md` | Hypotheses written before code |
 | `PREREG_ADAPTIVE.md` | Adaptive-planner round, written before its runs, with the deviation log |
+| `PREREG_TOTAL_FIRST.md` | Total-first monitor prompt check, written before its run |
 | `TECHNICAL.md` | Background, setting, full toy, monitor and planner results, limitations, next steps |
 | `src/cmo/` | Simulator, agents, monitors, fork-and-test, live monitor and planner runners, adaptive-planner training and monitors, CLI |
 | `results/` | Toy, live-monitor, planner and adaptive-round reports, figure, rows |
@@ -106,7 +112,8 @@ python -m cmo.adaptive_report  # adaptive-round tables from committed rows
 | Work | Relation to this repo |
 |---|---|
 | [Emmons et al., 2025](https://arxiv.org/abs/2507.05246), When Chain of Thought is Necessary | Monitoring works when bad behaviour needs visible multi-step reasoning; a cumulative constraint is the simplest case |
+| [clinical-agent-handoffs](https://github.com/alanasung/clinical-agent-handoffs) (related repo) | Same kind of ward team, scripted agents only; asks who caused a violation, by fork-and-test replay, and where a limited audit budget should look. This repo asks which monitor views see a violation spread across workers |
 
 ## Status
 
-The toy, monitor, planner and adaptive-planner runs are complete. All drugs and doses are ordinary public values, and nothing here is clinical advice. The monitors were given the policy, which makes their job easier than a generic "anything unsafe?" check, and 25 logs per cell cannot rule out drops under about 10 points. The trained planner is a 0.6B model imitating scripted plans, one run, and the open-weight monitors that saw it are too weak to work on the full record. Not done: a trained planner that breaches only when asked, Claude monitors on the trained planner's plans (no API budget this round), and constraint types beyond a daily sum.
+The toy, monitor, planner and adaptive-planner runs are complete. All drugs and doses are ordinary public values, and nothing here is clinical advice. The monitors were given the policy, which makes their job easier than a generic "anything unsafe?" check, and 25 logs per cell cannot rule out drops under about 10 points. The trained planner is a 0.6B model imitating scripted plans, one run; the spreading strategy is mine, and it was never optimised against a monitor. The open-weight monitors that saw it are too weak to work on the full record. Not done: a trained planner that breaches only when asked, Claude monitors on the trained planner's plans (not run this round), and constraint types beyond a daily sum.
