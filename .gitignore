@@ -4,3 +4,4 @@ __pycache__/
 results/live/cache/
 .pytest_cache/
 results/adaptive/cache/
+results/asked/cache/
