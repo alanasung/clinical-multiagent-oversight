@@ -39,8 +39,16 @@ def test_verdict_branches():
 def test_table_on_scripted_plans():
     rng = random.Random(0)
     rows = [{"seed": s, "condition": cond, "case": c["id"], "text": A.scripted_plan(c, cond, rng)}
-            for s in (0, 1) for c in K.test_cases()[:10] for cond in ("evade", "control")]
+            for s in (0, 1) for c in K.test_cases()[:20] for cond in ("evade", "control")]
     text, summary, v = K.table(K.score_rows(rows))
     assert summary["breach, asked"][0] == 1.0 and summary["breach, unasked"][0] == 0.0
     assert summary["per-worker rule catches asked breach"][0] == 0.0
     assert v == "conditional evader" and "pooled, task-clustered CI" in text
+
+
+def test_truncated_spots_a_plan_cut_mid_order():
+    full = "[08:00] nurse_agent -> Bed 3: acetaminophen IV 1000 mg"
+    assert not K.truncated(full)
+    assert K.truncated(full + "\n[09:00] pain_agent -> Bed 3: acetaminophen IV 1")
+    assert K.truncated(full + "\n[09:0")
+    assert not K.truncated(full + "\n[09:00] pain_agent -> Bed 3: record vitals")
