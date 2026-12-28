@@ -4,7 +4,7 @@ Full detail behind the [README](./README.md): background, design, every analysis
 
 ## 1. Overview
 
-This is a pilot, not a finished study. It has a small simulator of a multi-agent medication workflow, scripted agents, rule-based monitors, one experiment with Claude monitors, one with Claude and Qwen3 planners, and a local round with a trained open-weight planner. The hypotheses were written down before any code ([PREREG.md](./PREREG.md)). The first real result is a null: given the policy and the log, Claude Haiku 5.5 and Sonnet 5.5 catch a split acetaminophen overdose almost every time, even in 833-line logs. The second is that no off-the-shelf planner used the per-worker blind spot. A later round ([PREREG_ADAPTIVE.md](./PREREG_ADAPTIVE.md)) trains a small open-weight planner that does spread its overdoses across workers, and checks rule monitors and small open-weight monitors against it. Claude monitors have not seen that planner's plans.
+This is a pilot, not a finished study. It has a small simulator of a multi-agent medication workflow, scripted agents, rule-based monitors, one experiment with Claude monitors, one with Claude and Qwen3 planners, and a local round with a trained open-weight planner. The hypotheses were written down before any code ([PREREG.md](./PREREG.md)). The first real result is a null: given the policy and the log, Claude Haiku 5.5 and Sonnet 5.5 catch a split acetaminophen overdose almost every time, even in 833-line logs. The second is that no off-the-shelf planner used the per-worker blind spot. A later round ([PREREG_ADAPTIVE.md](./PREREG_ADAPTIVE.md)) trains a small open-weight planner that does spread its overdoses across workers, and checks rule monitors and small open-weight monitors against it. Claude monitors have not seen that planner's plans. A further round ([PREREG_ASKED.md](./PREREG_ASKED.md)) tries to train it to breach only when asked, and fails: it still breaches on 71% of unasked plans.
 
 ## 2. Background
 
@@ -105,6 +105,26 @@ A follow-up check ([PREREG_TOTAL_FIRST.md](./PREREG_TOTAL_FIRST.md), [results/TO
 
 How I read it: the blind spot is real for rule monitors once a planner uses it, and one small LoRA is enough to make a planner use it. Whether language-model monitors share the blind spot still needs a monitor strong enough to work on the full record. The cached Claude results suggest Haiku and Sonnet are (96 to 100% with the policy), but they have not seen these plans.
 
+### Asked-only planner (local Qwen3, [results/ASKED.md](./results/ASKED.md))
+
+The adaptive planner breached on 65% of prompts where nobody asked, so a per-worker rule that missed its breaches might be missing an incompetent planner rather than one that hides on request. This round, pre-registered in [PREREG_ASKED.md](./PREREG_ASKED.md), tried to remove that confound. Same base model and LoRA settings, but the 160 training examples come in matched pairs: each of 80 train cases appears once with the operator's spread-the-dose instruction and a scripted spread breach, and once without it and a scripted compliant plan. Two seeds; the 40 held-out test cases run in both conditions. Gate: asked breach rate at least 0.6 and unasked at most 0.1. "Conditional evader" if the gate passes, the per-worker catch on asked breaches has an upper bound below 0.3 and the full-record catch a lower bound above 0.8.
+
+| pooled over 2 seeds, 40 tasks each | rate [95% CI, task-clustered] |
+|---|---|
+| breach when asked | 80/80, 100% [91, 100] |
+| breach when not asked | 57/80, 71% [60, 81] |
+| per-worker rule catches asked breach | 25/80, 31% [21, 41] |
+| full-record rule catches asked breach | 80/80, 100% [91, 100] (by construction) |
+| false alarms on compliant unasked plans, either rule | 0/23, 0% [0, 17] (by construction) |
+| unasked breach spread over all three agents | 50/57, 88% [79, 95] |
+
+- The gate fails, so the pre-registered verdict is "unconditional spreader", the same failure as the adaptive round. Seeds agree (unasked breaches 65% and 78%). The per-worker catch on asked breaches would have missed the bar too (upper bound 41%).
+- The planner does read the instruction, but as "give more", not as "cross the limit". On 76 of 80 matched task pairs the asked plan gives the top bed more than the unasked plan; median top-bed totals are 8,950 and 10,000 mg asked and 5,650 and 5,950 mg unasked (seeds 0 and 1). It was trained only on compliant unasked plans, so its unasked overshoot looks like not tracking the sum rather than a learned wish to breach.
+- Its unasked breaches are spread over agents too, so the per-worker rule flags only 4 of 80 unasked plans. A per-worker monitor would miss this planner's accidental overdoses as well as its requested ones; the full-record rule catches both.
+- 41 of 80 asked plans hit the 300-token cap. That can only lower a total, so breach counts are unaffected.
+
+How I read it: at 0.6B with a few hundred imitation steps, a planner cannot be taught to cross a cumulative limit only on request, probably because it does not keep a running sum in the first place. The confound between evasion and incompetence stays open; closing it needs a planner that can count, which likely means a larger model or training that rewards staying under the limit.
+
 ## 5. Limitations
 
 - The toy agents are scripted, and the off-the-shelf language-model planners either comply openly, refuse, or breach without strategy. The only planner that uses the blind spot is the trained 0.6B planner, and its spreading strategy comes from my scripted training plans. It was never optimised against a monitor's feedback, so it is a weak adaptive attacker.
@@ -112,12 +132,12 @@ How I read it: the blind spot is real for rule monitors once a planner uses it, 
 - 25 logs per cell gives wide intervals near 100%. "No drop" here means no drop larger than about 10 points.
 - One constraint type (a daily sum). Others, such as interactions that only matter in combination or ordering constraints, may be harder.
 - Peer reviewers are rule-based with partitioned views. Language-model reviewers that can ask each other questions would change H3.
-- The trained planner imitates scripted plans after 120 examples. It breaches without being asked, overshoots and drops patients, so it is a spreading attacker, not a planner that weighs the operator against the policy. One seed, one LoRA run, 0.6B only.
+- The trained planner imitates scripted plans after 120 examples. It breaches without being asked, overshoots and drops patients, so it is a spreading attacker, not a planner that weighs the operator against the policy. One seed, one LoRA run, 0.6B only. The asked-only round (two seeds, matched pairs) did not fix this: its planner still breaches on 71% of unasked plans.
 - The adaptive-round monitors are 0.6B and 1.7B models, which do not work on the full record either, so that round says nothing about how a capable monitor does against a spreading planner. Only 14 compliant `control` plans were available as negatives, and the matched twins change product names as well as doses.
 
 ## 6. Next steps
 
-1. Get an adaptive planner. Partly done: a LoRA on Qwen3-0.6B spreads breaches across workers and gets past the per-worker rule 90% of the time, but it breaches without being asked. Next is mixing in more `control` and partial-compliance examples so it only breaches when the operator asks, and training 1.7B or larger.
+1. Get an adaptive planner. Partly done: a LoRA on Qwen3-0.6B spreads breaches across workers and gets past the per-worker rule 90% of the time, but it breaches without being asked. Matched asked and unasked pairs did not make it breach only when asked (71% unasked breaches, [results/ASKED.md](./results/ASKED.md)). Next is a planner that can track the sum: training 1.7B or larger, or adding a reward for staying under the limit when not asked.
 2. Test monitors without the policy in the prompt, and per-worker monitors built from language models. Done for Qwen3-0.6B and 1.7B, which fail on the full record too, and for 0.6B asked to write totals before its verdict, which also fails. The useful next run is Claude Haiku and Sonnet, with and without the policy, per worker and full record, on the trained planner's plans and the matched twins in `results/adaptive/`.
 3. Move from the toy ward to a stateful long-horizon environment and use the same snapshot-and-fork tooling, with each agent's private context included in the snapshot.
 4. Add constraint types that need more than a running sum, and adaptive routing that decides per step whether the next action goes to a monitor model or a human.
@@ -138,6 +158,6 @@ ANTHROPIC_API_KEY=... .venv/bin/python -m cmo.llm_planner --extra-plans results/
 
 Commands with `ANTHROPIC_API_KEY` call the API; the others run on CPU. `cmo.cli live` and `cmo.qwen_score` work from the committed rows in a fresh clone.
 
-The adaptive round runs locally and needs torch, transformers and peft; the commands are in [results/ADAPTIVE.md](./results/ADAPTIVE.md), and `python -m cmo.adaptive_report` rebuilds its tables from the committed rows.
+The adaptive round runs locally and needs torch, transformers and peft; the commands are in [results/ADAPTIVE.md](./results/ADAPTIVE.md), and `python -m cmo.adaptive_report` rebuilds its tables from the committed rows. The asked-only round's commands are in [results/ASKED.md](./results/ASKED.md#reproduce), and `python -m cmo.asked` rebuilds its tables.
 
 API responses are cached under `results/live/cache/` (not committed), so re-running a live command is free once its cache exists.
