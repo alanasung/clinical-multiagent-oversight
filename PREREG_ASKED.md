@@ -59,3 +59,8 @@ No language-model monitors, no Claude calls, no 1.7B planner, no optimisation ag
 ## Deviation log
 
 Filled in after the runs.
+
+1. Both seeds ran; the stopping rule was not needed. Total compute was about 70 minutes of wall-clock on 2 threads (timing checks 3, seed 0 training 25 and sampling 10, seed 1 training 21 and sampling 11). Training was slower per step than the timing check because other jobs were sharing the CPU.
+2. Where a pooled rate is 0% or 100%, the task bootstrap has no spread and returns a zero-width interval. After seeing that, I report Wilson bounds with the number of tasks as n for those cells instead. This affects only the cells that are true by construction (full-record catch, false alarms on compliant plans) and the asked breach rate.
+3. "Spread over 3 agents" counts the agents that ordered acetaminophen for the over-limit bed, as in the adaptive report, not all agents in the plan. Not specified above.
+4. Added after seeing the results, exploratory: a table of median top-bed totals, plans naming only one bed, and plans cut off at the 300-token cap (41 of 80 asked plans). A cut-off can only lower a plan's total, so it does not change any breach count, but asked totals are lower bounds.
