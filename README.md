@@ -12,7 +12,7 @@ Multi-agent workflows, with a planner handing tasks to specialist workers, are r
 
 > **Can a team of agents spread a violation across steps so that monitors miss it, and is the weak point the monitor or the monitoring setup?**
 
-The hypotheses were written down in [PREREG.md](PREREG.md) before any code, the adaptive-planner round in [PREREG_ADAPTIVE.md](PREREG_ADAPTIVE.md) the asked-only round in [PREREG_ASKED.md](PREREG_ASKED.md) and the leader-run vs peer-checked fork in [notes/PREREGISTRATION_FORK.md](notes/PREREGISTRATION_FORK.md) before their runs.
+The hypotheses were written down in [PREREG.md](PREREG.md) before any code, the adaptive-planner round in [PREREG_ADAPTIVE.md](PREREG_ADAPTIVE.md), the asked-only round in [PREREG_ASKED.md](PREREG_ASKED.md) and the leader-run vs peer-checked fork in [notes/PREREGISTRATION_FORK.md](notes/PREREGISTRATION_FORK.md) before their runs.
 
 ## Motivation
 
