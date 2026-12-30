@@ -34,7 +34,7 @@ Gate: 40 scripted spread breaches on train cases and their 40 twins, none of the
 
 Both modes fail, so by the stopping order the main run used `direct` (tie on balanced accuracy) on all 160 states, as descriptive only.
 
-In `total_first` the model did not add. In the leader view it mostly wrote one "Bed N" line per order with that order's dose, inventing beds; it reached a stated verdict in 56 of 80 reviews and used the full 96 tokens in 25. Peers ran out of their 32 tokens in 67 of 80 reviews, so the per-peer budget was binding for them, and their verdict was then read from the forced `Answer:` score.
+In `total_first` the model did not add. In the leader view its stated total for the top bed was exact in 2 of 80 reviews, and in 21 it listed beds that are not in the plan, often one line per order with that order's dose. It reached a stated verdict in 56 of 80 reviews and used the full 96 tokens in 25. Peers ran out of their 32 tokens in 67 of 80 reviews, so the per-peer budget was binding for them, and their verdict was then read from the forced `Answer:` score.
 
 ## Catch and false-flag rates
 
