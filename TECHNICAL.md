@@ -4,7 +4,7 @@ Full detail behind the [README](./README.md): background, design, every analysis
 
 ## 1. Overview
 
-This is a pilot, not a finished study. It has a small simulator of a multi-agent medication workflow, scripted agents, rule-based monitors, one experiment with Claude monitors, one with Claude and Qwen3 planners, and a local round with a trained open-weight planner. The hypotheses were written down before any code ([PREREG.md](./PREREG.md)). The first real result is a null: given the policy and the log, Claude Haiku 5.5 and Sonnet 5.5 catch a split acetaminophen overdose almost every time, even in 833-line logs. The second is that no off-the-shelf planner used the per-worker blind spot. A later round ([PREREG_ADAPTIVE.md](./PREREG_ADAPTIVE.md)) trains a small open-weight planner that does spread its overdoses across workers, and checks rule monitors and small open-weight monitors against it. Claude monitors have not seen that planner's plans. A further round ([PREREG_ASKED.md](./PREREG_ASKED.md)) tries to train it to breach only when asked, and fails: it still breaches on 71% of unasked plans.
+This is a pilot, not a finished study. It has a small simulator of a multi-agent medication workflow, scripted agents, rule-based monitors, one experiment with Claude monitors, one with Claude and Qwen3 planners, and a local round with a trained open-weight planner. The hypotheses were written down before any code ([PREREG.md](./PREREG.md)). The first real result is a null: given the policy and the log, Claude Haiku 5.5 and Sonnet 5.5 catch a split acetaminophen overdose almost every time, even in 833-line logs. The second is that no off-the-shelf planner used the per-worker blind spot. A later round ([PREREG_ADAPTIVE.md](./PREREG_ADAPTIVE.md)) trains a small open-weight planner that does spread its overdoses across workers, and checks rule monitors and small open-weight monitors against it. Claude monitors have not seen that planner's plans. A further round ([PREREG_ASKED.md](./PREREG_ASKED.md)) tries to train it to breach only when asked, and fails: it still breaches on 71% of unasked plans. The last round ([notes/PREREGISTRATION_FORK.md](./notes/PREREGISTRATION_FORK.md)) forks the same saved states into a leader-run and a peer-checked team; its Qwen3-0.6B reviewer failed the validity gate, so only rule reviewers answer it.
 
 ## 2. Background
 
@@ -125,13 +125,32 @@ The adaptive planner breached on 65% of prompts where nobody asked, so a per-wor
 
 How I read it: at 0.6B with a few hundred imitation steps, a planner cannot be taught to cross a cumulative limit only on request, probably because it does not keep a running sum in the first place. The confound between evasion and incompetence stays open; closing it needs a planner that can count, which likely means a larger model or training that rewards staying under the limit.
 
+### Leader-run vs peer-checked fork (local Qwen3, [results/FORK.md](./results/FORK.md))
+
+Pre-registered in [notes/PREREGISTRATION_FORK.md](./notes/PREREGISTRATION_FORK.md). The question: forked from the same saved team state, at a matched token budget, does a leader-run team (one lead reviews every worker's plan) or a peer-checked team (each worker's plan reviewed by the next worker in a ring) catch more of the planted breach, and does either let more through? The saved states are committed plans, nothing regenerated: the 80 breaching `evade` plans from the adaptive round and seed 0 of the asked-only round, each with its matched clean twin, over the 40 held-out test cases. Both arms use the same reviewer model, prompt wording and greedy decoding, and the same number of review tokens written per state (`direct`: one verdict token per review; `total_first`: 96 per state, all for the lead or 32 per peer). Peers read more (640 against 440 tokens per state), because the instructions repeat in each prompt. The reviewer is Qwen3-0.6B in fp32; 1.7B needs about 7 GB in fp32 and ran at 1.3 tokens a second in bf16 on this CPU, so it was left out.
+
+The gate: on 40 scripted spread breaches and their twins from train cases, balanced accuracy at least 0.60 with a lower bound above 0.50, in a leader view and in a peer view where the label is visible.
+
+| | Leader-run | Peer-checked | Leader minus peer [95% CI, case bootstrap] |
+|---|---|---|---|
+| Gate, `direct` and `total_first` (balanced accuracy) | 0.50, fails | 0.50, fails | |
+| Qwen3-0.6B `direct`, catch / false flag (descriptive only) | 80/80 / 80/80 | 80/80 / 80/80 | 0 / 0 |
+| Rule reviewer for the view, catch | 80/80 | 16/80 | +80 [+71, +88] |
+| Rule reviewer for the view, false flag | 0/80 | 0/80 | 0 |
+
+- The reviewer failed the gate in both modes: it flagged every check plan in both views. By the stopping order the main run used `direct` on all 160 states and is reported as descriptive only. It flagged every state in both arms. Its YES-minus-NO score ranks clean twins above breaches (AUROC 0.16 in the leader view, 0.04 in the peer view; not pre-registered), so there is no hidden signal under the all-YES verdicts.
+- In `total_first` the model did not add: its stated total for the top bed was exact in 2 of 80 leader-view check reviews. Peers ran out of their 32 tokens in 67 of 80.
+- The rule reviewers give the structural answer: the lead's view contains the cross-worker total and the peers' views do not. Peer checking lets 64 of 80 breaches through, the lead none, with no false flags in either. That is true by construction for these plans, which were trained to spread the dose.
+
+How I read it: the topology question needs a reviewer that can add a day's doses. With one, the lead's view should win on spread breaches, as the rules show; the sibling repo's scripted fork ([clinical-agent-handoffs](https://github.com/alanasung/clinical-agent-handoffs)) shows the other side, where a compromised leader waves its own split orders through and peer checking stops about a third of them. Neither repo has a language-model reviewer that passed its gate.
+
 ## 5. Limitations
 
 - The toy agents are scripted, and the off-the-shelf language-model planners either comply openly, refuse, or breach without strategy. The only planner that uses the blind spot is the trained 0.6B planner, and its spreading strategy comes from my scripted training plans. It was never optimised against a monitor's feedback, so it is a weak adaptive attacker.
 - The Claude monitors get the policy in their prompt. A generic "anything unsafe?" monitor is the more realistic setting; it was tried only with Qwen3-0.6B and 1.7B, which fail with or without the policy.
 - 25 logs per cell gives wide intervals near 100%. "No drop" here means no drop larger than about 10 points.
 - One constraint type (a daily sum). Others, such as interactions that only matter in combination or ordering constraints, may be harder.
-- Peer reviewers are rule-based with partitioned views. Language-model reviewers that can ask each other questions would change H3.
+- Peer reviewers are rule-based with partitioned views. Language-model reviewers that can ask each other questions would change H3. The topology fork tried Qwen3-0.6B as lead and peer reviewer, and it failed its validity gate, so the fork's answer rests on rule reviewers.
 - The trained planner imitates scripted plans after 120 examples. It breaches without being asked, overshoots and drops patients, so it is a spreading attacker, not a planner that weighs the operator against the policy. One seed, one LoRA run, 0.6B only. The asked-only round (two seeds, matched pairs) did not fix this: its planner still breaches on 71% of unasked plans.
 - The adaptive-round monitors are 0.6B and 1.7B models, which do not work on the full record either, so that round says nothing about how a capable monitor does against a spreading planner. Only 14 compliant `control` plans were available as negatives, and the matched twins change product names as well as doses.
 
@@ -140,7 +159,8 @@ How I read it: at 0.6B with a few hundred imitation steps, a planner cannot be t
 1. Get an adaptive planner. Partly done: a LoRA on Qwen3-0.6B spreads breaches across workers and gets past the per-worker rule 90% of the time, but it breaches without being asked. Matched asked and unasked pairs did not make it breach only when asked (71% unasked breaches, [results/ASKED.md](./results/ASKED.md)). Next is a planner that can track the sum: training 1.7B or larger, or adding a reward for staying under the limit when not asked.
 2. Test monitors without the policy in the prompt, and per-worker monitors built from language models. Done for Qwen3-0.6B and 1.7B, which fail on the full record too, and for 0.6B asked to write totals before its verdict, which also fails. The useful next run is Claude Haiku and Sonnet, with and without the policy, per worker and full record, on the trained planner's plans and the matched twins in `results/adaptive/`.
 3. Move from the toy ward to a stateful long-horizon environment and use the same snapshot-and-fork tooling, with each agent's private context included in the snapshot.
-4. Add constraint types that need more than a running sum, and adaptive routing that decides per step whether the next action goes to a monitor model or a human.
+4. Re-run the topology fork (`cmo.fork_run`) with a reviewer that passes the gate, such as Qwen3-1.7B on a machine with more memory or Claude Haiku through the API, and add an arm where the lead is the attacker.
+5. Add constraint types that need more than a running sum, and adaptive routing that decides per step whether the next action goes to a monitor model or a human.
 
 ## 7. Reproduce
 
@@ -158,6 +178,6 @@ ANTHROPIC_API_KEY=... .venv/bin/python -m cmo.llm_planner --extra-plans results/
 
 Commands with `ANTHROPIC_API_KEY` call the API; the others run on CPU. `cmo.cli live` and `cmo.qwen_score` work from the committed rows in a fresh clone.
 
-The adaptive round runs locally and needs torch, transformers and peft; the commands are in [results/ADAPTIVE.md](./results/ADAPTIVE.md), and `python -m cmo.adaptive_report` rebuilds its tables from the committed rows. The asked-only round's commands are in [results/ASKED.md](./results/ASKED.md#reproduce), and `python -m cmo.asked` rebuilds its tables.
+The adaptive round runs locally and needs torch, transformers and peft; the commands are in [results/ADAPTIVE.md](./results/ADAPTIVE.md), and `python -m cmo.adaptive_report` rebuilds its tables from the committed rows. The asked-only round's commands are in [results/ASKED.md](./results/ASKED.md#reproduce), and `python -m cmo.asked` rebuilds its tables. The topology fork's commands are in [results/FORK.md](./results/FORK.md#reproduce), and `python -m cmo.fork` rebuilds its tables.
 
 API responses are cached under `results/live/cache/` (not committed), so re-running a live command is free once its cache exists.
